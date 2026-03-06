@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tumor Detection</title>
+    <style>
+        /* Body styling for dark theme */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #0a192f;
+            color: #dcdcdc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Container for central alignment and style */
+        .container {
+            background-color: rgba(16, 32, 64, 0.8);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.7);
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+            z-index: 1;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Header styling */
+        h1 {
+            color: #64ffda;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            text-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+
+        /* File input styling */
+        input[type="file"] {
+            display: block;
+            margin: 15px auto;
+            color: #cccccc;
+        }
+
+        /* Button styling with glow effect */
+        button {
+            background-color: #64ffda;
+            color: #0a192f;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(100, 255, 218, 0.5);
+        }
+
+        button:hover {
+            background-color: #0a192f;
+            color: #64ffda;
+            box-shadow: 0 0 20px rgba(100, 255, 218, 0.8);
+        }
+
+        /* Loading spinner styles */
+        .loading-spinner {
+            border: 8px solid rgba(100, 255, 218, 0.2);
+            border-top: 8px solid #64ffda;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Result box styling for displaying results */
+        .result-box {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: rgba(16, 32, 64, 0.9);
+            border-radius: 5px;
+            color: #ffffff;
+            font-size: 1em;
+            line-height: 1.6;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.5s, transform 0.5s;
+        }
+
+        .result-box.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Image styling within the result box */
+        .result-box img {
+            max-width: 80%;
+            border-radius: 5px;
+            margin-top: 10px;
+            box-shadow: 0px 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Small tweaks for text */
+        .result-box h3, .result-box h4 {
+            color: #64ffda;
+        }
+
+        /* Canvas styling */
+        #background-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="background-canvas"></canvas>
+    <div class="container">
+        <h1>Upload Image for Tumor Detection</h1>
+        <form id="upload-form" enctype="multipart/form-data">
+            <input type="file" name="file" required>
+            <button type="submit">Upload</button>
+        </form>
+        
+        <!-- Loading Spinner -->
+        <div id="loading-spinner" class="loading-spinner" style="display: none;"></div>
+        
+        <div id="result" class="result-box"></div>
+    </div>
+
+    <script>
+        // Background animation
+        (function() {
+            const canvas = document.getElementById('background-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let lines = [];
+            let mouseX = 0;
+            let mouseY = 0;
+
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                generateMaze();
+            }
+
+            function generateMaze() {
+                lines = [];
+                const gridSize = 50;
+                const rows = Math.floor(height / gridSize);
+                const cols = Math.floor(width / gridSize);
+
+                for (let i = 0; i < rows; i++) {
+                    for (let j = 0; j < cols; j++) {
+                        if (Math.random() > 0.5) {
+                            lines.push({
+                                x1: j * gridSize,
+                                y1: i * gridSize,
+                                x2: (j + 1) * gridSize,
+                                y2: i * gridSize,
+                            });
+                        } else {
+                            lines.push({
+                                x1: j * gridSize,
+                                y1: i * gridSize,
+                                x2: j * gridSize,
+                                y2: (i + 1) * gridSize,
+                            });
+                        }
+                    }
+                }
+            }
+
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = '#0a192f';
+                ctx.fillRect(0, 0, width, height);
+
+                lines.forEach((line) => {
+                    const dx = mouseX - (line.x1 + line.x2) / 2;
+                    const dy = mouseY - (line.y1 + line.y2) / 2;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const maxDistance = 100;
+
+                    if (distance < maxDistance) {
+                        const opacity = 1 - distance / maxDistance;
+                        ctx.beginPath();
+                        ctx.moveTo(line.x1, line.y1);
+                        ctx.lineTo(line.x2, line.y2);
+                        ctx.strokeStyle = `rgba(100, 255, 218, ${opacity})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    } else {
+                        ctx.beginPath();
+                        ctx.moveTo(line.x1, line.y1);
+                        ctx.lineTo(line.x2, line.y2);
+                        ctx.strokeStyle = 'rgba(100, 255, 218, 0.1)';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                });
+
+                requestAnimationFrame(draw);
+            }
+
+            resize();
+            draw();
+
+            window.addEventListener('resize', resize);
+            window.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX;
+                mouseY = e.clientY;
+            });
+        })();
+
+        // Form submission and result display
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadForm = document.getElementById('upload-form');
+            
+            uploadForm.addEventListener('submit', function(event) {
+                event.preventDefault();
+
+                // Show loading spinner
+                const loadingSpinner = document.getElementById('loading-spinner');
+                loadingSpinner.style.display = 'block';
+
+                const formData = new FormData(uploadForm);
+
+                fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok.');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    // Hide loading spinner
+                    loadingSpinner.style.display = 'none';
+
+                    // Populate the result div with detection info
+                    const resultDiv = document.getElementById('result');
+                    resultDiv.innerHTML = `
+                        <p><strong>Tumor Type:</strong> ${data.folder_name}</p>
+                        <p><strong>Match Score:</strong> ${data.score}%</p>
+                        <img src="${data.uploaded_image}" alt="Uploaded Image">
+                        <img src="${data.detected_image}" alt="Detected Image">
+                    `;
+
+                    // Add tumor description
+                    const tumorDescriptions = {
+                        glioma: `
+                            <p>Gliomas are tumors that arise from glial cells in the brain or spine. They can be aggressive and are often classified by their grade.</p>
+                            <p>Treatment options may include surgery, radiation therapy, and chemotherapy, depending on the type and grade of the glioma.</p>
+                        `,
+                        meningioma: `
+                            <p>Meningiomas are usually benign tumors that develop from the meninges, the protective membranes covering the brain and spinal cord.</p>
+                            <p>They can cause symptoms by pressing on nearby brain tissue, and treatment often involves surgical removal.</p>
+                        `,
+                        notumor: `
+                            <p>No tumor was detected in the image. This indicates that the examined tissue is healthy.</p>
+                            <p>Regular check-ups and imaging studies are essential to monitor health, especially if symptoms persist.</p>
+                        `,
+                        pituitary: `
+                            <p>Pituitary tumors, or adenomas, are growths that occur in the pituitary gland, which is located at the base of the brain.</p>
+                            <p>They can affect hormonal levels and may lead to various health issues; treatment often includes surgery or medication.</p>
+                        `
+                    };
+
+                    // Check if the tumor type exists in the descriptions
+                    const description = tumorDescriptions[data.folder_name.toLowerCase()] || "<p>No additional information available.</p>";
+                    resultDiv.innerHTML += description;
+
+                    // Show the result box
+                    resultDiv.style.display = 'block';
+                    resultDiv.classList.add('visible');
+                })
+                .catch(error => {
+                    console.error('Fetch operation error:', error);
+                    loadingSpinner.style.display = 'none';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+venv/
+dataset/
+__pycache__/
+*.h5
+*.pt
+*.pth
+.ipynb_checkpoints/
+*.pyc

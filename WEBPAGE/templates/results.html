@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Results</title>
+</head>
+<body>
+    <h1>Tumor Type: {{ tumor_type }}</h1>
+    <h2>Similar Images</h2>
+    <div class="images">
+        {% for image in similar_images %}
+            <img src="{{ url_for('static', filename=image) }}" alt="Similar Image">
+        {% endfor %}
+    </div>
+</body>
+</html>
